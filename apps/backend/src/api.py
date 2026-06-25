@@ -89,6 +89,8 @@ def _compute_metric(
 
     n_users=0 は migration 前の旧データを示す可能性があるため legacy にフォールバック。
     queue_size は VRChat が返した値をそのまま信頼する（queue_enabled によるゲートは行わない）。
+    待機列が存在する場合、インスタンスは必ず満員のはずなので n_users の異常値（0 や上限未満）は
+    capacity にフォールバックする。
     """
     if n_users == 0 and legacy_current_users > 0:
         return legacy_current_users, queue_size
@@ -96,6 +98,10 @@ def _compute_metric(
     if capacity > 0 and n_users > capacity:
         # n_users が capacity を超えている場合は超過分を待機列とする
         return capacity, n_users - capacity
+
+    # 待機列がある場合は満員のはずなので、n_users が capacity 未満なら capacity に補正
+    if queue_size > 0 and capacity > 0 and n_users < capacity:
+        return capacity, queue_size
 
     return n_users, queue_size
 
