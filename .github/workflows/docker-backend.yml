@@ -4,10 +4,12 @@ on:
   push:
     branches:
       - main
+      - backend-ts
     tags:
       - 'v*.*.*'
     paths:
       - "apps/backend/**"
+      - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
       - ".github/workflows/docker-backend.yml"
@@ -16,6 +18,7 @@ on:
       - main
     paths:
       - "apps/backend/**"
+      - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
   workflow_dispatch:
@@ -57,10 +60,10 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}}
-            type=sha,prefix=v0.,format=short,enable=${{ github.ref == 'refs/heads/main' }}
+            type=sha,prefix=v0.,format=short,enable=${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/backend-ts' }}
             type=sha,prefix=sha-,format=short
             type=ref,event=branch
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/backend-ts' }}
 
       - name: Build and push Backend
         uses: docker/build-push-action@v6
