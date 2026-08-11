@@ -81,7 +81,7 @@ app.get("/api/instances/:id", async (c) => {
 });
 
 app.get("/api/event-groups", async (c) => {
-  const days = Math.min(90, Math.max(1, parseInt(c.req.query("days") ?? "30")));
+  const days = Math.max(1, parseInt(c.req.query("days") ?? "30"));
 
   const rows = await db
     .select({
@@ -107,7 +107,9 @@ app.get("/api/event-groups", async (c) => {
     })
     .from(metrics)
     .innerJoin(instances, eq(metrics.instanceId, instances.id))
-    .where(drizzleSql`${metrics.timestamp} > NOW() - MAKE_INTERVAL(days => ${days}::integer)`)
+    .where(days > 0
+      ? drizzleSql`${metrics.timestamp} > NOW() - MAKE_INTERVAL(days => ${days}::integer)`
+      : undefined)
     .orderBy(desc(metrics.timestamp));
 
   // Fetch all instances for lookup
@@ -188,7 +190,7 @@ app.get("/api/event-groups", async (c) => {
 
 app.get("/api/metrics", async (c) => {
   const instanceId = c.req.query("instance_id") ? parseInt(c.req.query("instance_id")!) : null;
-  const hours = Math.min(2160, Math.max(1, parseInt(c.req.query("hours") ?? "24")));
+  const hours = Math.max(1, parseInt(c.req.query("hours") ?? "24"));
 
   const rows = await db
     .select({
@@ -204,9 +206,13 @@ app.get("/api/metrics", async (c) => {
     .from(metrics)
     .innerJoin(instances, eq(metrics.instanceId, instances.id))
     .where(
-      instanceId != null
-        ? drizzleSql`${metrics.timestamp} > NOW() - MAKE_INTERVAL(hours => ${hours}::integer) AND ${metrics.instanceId} = ${instanceId}`
-        : drizzleSql`${metrics.timestamp} > NOW() - MAKE_INTERVAL(hours => ${hours}::integer)`
+      hours > 0
+        ? (instanceId != null
+          ? drizzleSql`${metrics.timestamp} > NOW() - MAKE_INTERVAL(hours => ${hours}::integer) AND ${metrics.instanceId} = ${instanceId}`
+          : drizzleSql`${metrics.timestamp} > NOW() - MAKE_INTERVAL(hours => ${hours}::integer)`)
+        : (instanceId != null
+          ? eq(metrics.instanceId, instanceId)
+          : undefined)
     )
     .orderBy(desc(metrics.timestamp));
 

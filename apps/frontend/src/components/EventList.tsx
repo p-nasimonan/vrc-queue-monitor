@@ -13,22 +13,34 @@ interface EventListProps {
   siteName: string;
 }
 
+const DAYS_OPTIONS = [
+  { value: 7, label: "7日" },
+  { value: 14, label: "14日" },
+  { value: 30, label: "30日" },
+  { value: 60, label: "60日" },
+  { value: 90, label: "90日" },
+  { value: 180, label: "180日" },
+  { value: 365, label: "1年" },
+];
+
 export function EventList({ initialEvents, siteName }: EventListProps) {
   const [events, setEvents] = useState(initialEvents);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [displayDays, setDisplayDays] = useState(config.displayDays);
 
   useEffect(() => {
     setLastUpdated(new Date());
     setNow(new Date());
   }, []);
 
-  const refreshEvents = useCallback(async () => {
+  const refreshEvents = useCallback(async (days?: number) => {
+    const d = days ?? displayDays;
     setIsLoading(true);
     try {
-      const data = await fetchEventGroups(config.displayDays);
+      const data = await fetchEventGroups(d);
       setEvents(data);
       setLastUpdated(new Date());
       setNow(new Date());
@@ -40,7 +52,12 @@ export function EventList({ initialEvents, siteName }: EventListProps) {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [displayDays]);
+
+  const handleDaysChange = (days: number) => {
+    setDisplayDays(days);
+    refreshEvents(days);
+  };
 
   useEffect(() => {
     const interval = setInterval(refreshEvents, config.refreshInterval);
@@ -55,6 +72,51 @@ export function EventList({ initialEvents, siteName }: EventListProps) {
 
       {/* モバイルの固定ボトムバー分パディング */}
       <main className={css({ maxW: "1400px", mx: "auto", px: 4, py: 4, pb: { base: 20, md: 4 } })}>
+        {/* 表示日数セレクター */}
+        <div
+          className={css({
+            display: "flex",
+            alignItems: "center",
+            gap: 2,
+            mb: 3,
+          })}
+        >
+          <span
+            className={css({
+              fontSize: "sm",
+              color: "text.muted",
+              fontWeight: "600",
+              whiteSpace: "nowrap",
+            })}
+          >
+            表示期間
+          </span>
+          <select
+            value={displayDays}
+            onChange={(e) => handleDaysChange(parseInt(e.target.value))}
+            className={css({
+              px: 3,
+              py: 1.5,
+              borderRadius: "md",
+              fontSize: "sm",
+              fontWeight: "600",
+              border: "1px solid",
+              borderColor: "border",
+              bg: "bg.subtle",
+              color: "text",
+              cursor: "pointer",
+              outline: "none",
+              _focus: { borderColor: "accent" },
+            })}
+          >
+            {DAYS_OPTIONS.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+
       {/* ローディングインジケーター */}
         {isLoading && (
           <div
