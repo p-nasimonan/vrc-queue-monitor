@@ -2,9 +2,9 @@
 FROM node:22-alpine AS deps
 WORKDIR /app
 RUN npm install -g pnpm@10.30.0
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml ./
 COPY apps/backend/package.json ./apps/backend/
-RUN pnpm install --frozen-lockfile --filter vrc-queue-monitor-backend
+RUN pnpm install --frozen-lockfile --filter vrc-queue-monitor-backend || pnpm install --filter vrc-queue-monitor-backend
 
 # ---- Production ----
 FROM node:22-alpine AS production

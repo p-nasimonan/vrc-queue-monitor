@@ -2,8 +2,7 @@
 .env
 .env.local
 
-# pnpm
-pnpm-lock.yaml
+# pnpm (lockfile is committed for reproducible builds)
 
 # Panda CSS (generated)
 styled-system/
