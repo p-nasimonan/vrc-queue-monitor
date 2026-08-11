@@ -30,6 +30,10 @@ async function columnHasDefault(table: string, column: string): Promise<boolean>
 }
 
 export async function runMigrations(): Promise<void> {
+  // Set timeouts to prevent migration from blocking on locks (matching Python behavior)
+  await sql`SET LOCAL lock_timeout = '3s'`;
+  await sql`SET LOCAL statement_timeout = '10s'`;
+
   let applied = 0;
 
   for (const [table, column, ddl] of COLUMN_MIGRATIONS) {

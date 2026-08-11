@@ -3,8 +3,8 @@ import { computeMetric, eventDateJst } from "../api";
 
 describe("computeMetric", () => {
   it("returns nUsers and queueSize when no override needed", () => {
-    const result = computeMetric(10, 5, 80, 0);
-    expect(result).toEqual({ currentUsers: 10, effectiveQueue: 5 });
+    const result = computeMetric(10, 0, 80, 0);
+    expect(result).toEqual({ currentUsers: 10, effectiveQueue: 0 });
   });
 
   it("falls back to legacyCurrentUsers when nUsers is 0", () => {
@@ -19,9 +19,9 @@ describe("computeMetric", () => {
   });
 
   it("does not fall back when nUsers is non-zero even with legacy", () => {
-    // nUsers > 0 takes priority over legacy
+    // nUsers > 0 takes priority over legacy, but queue correction still applies
     const result = computeMetric(30, 5, 80, 99);
-    expect(result).toEqual({ currentUsers: 30, effectiveQueue: 5 });
+    expect(result).toEqual({ currentUsers: 80, effectiveQueue: 5 });
   });
 
   it("caps currentUsers at capacity and computes effectiveQueue from overflow", () => {
@@ -35,9 +35,9 @@ describe("computeMetric", () => {
     expect(result).toEqual({ currentUsers: 80, effectiveQueue: 20 });
   });
 
-  it("returns nUsers as-is when nUsers <= capacity", () => {
-    const result = computeMetric(40, 2, 80, 0);
-    expect(result).toEqual({ currentUsers: 40, effectiveQueue: 2 });
+  it("returns nUsers as-is when nUsers <= capacity with no queue", () => {
+    const result = computeMetric(40, 0, 80, 0);
+    expect(result).toEqual({ currentUsers: 40, effectiveQueue: 0 });
   });
 
   it("handles capacity = 0 (unlimited)", () => {
@@ -54,6 +54,17 @@ describe("computeMetric", () => {
     // Legacy values are not capped - only nUsers-based values are
     const result = computeMetric(0, 0, 80, 100);
     expect(result).toEqual({ currentUsers: 100, effectiveQueue: 0 });
+  });
+
+  it("corrects nUsers to capacity when queue is active but nUsers below capacity", () => {
+    // queue_size > 0 means instance should be full, correct nUsers
+    const result = computeMetric(30, 5, 80, 0);
+    expect(result).toEqual({ currentUsers: 80, effectiveQueue: 5 });
+  });
+
+  it("does not correct when no queue", () => {
+    const result = computeMetric(30, 0, 80, 0);
+    expect(result).toEqual({ currentUsers: 30, effectiveQueue: 0 });
   });
 });
 

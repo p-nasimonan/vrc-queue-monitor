@@ -27,6 +27,10 @@ export function computeMetric(
   if (capacity > 0 && nUsers > capacity) {
     return { currentUsers: capacity, effectiveQueue: nUsers - capacity };
   }
+  // 待機列がある場合は満員のはずなので、n_users が capacity 未満なら capacity に補正
+  if (queueSize > 0 && capacity > 0 && nUsers < capacity) {
+    return { currentUsers: capacity, effectiveQueue: queueSize };
+  }
   return { currentUsers: nUsers, effectiveQueue: queueSize };
 }
 
@@ -81,7 +85,21 @@ app.get("/api/instances/:id", async (c) => {
 });
 
 app.get("/api/event-groups", async (c) => {
-  const days = Math.max(1, parseInt(c.req.query("days") ?? "30"));
+  const startDate = c.req.query("start_date");
+  const endDate = c.req.query("end_date");
+
+  let timeCondition;
+  if (startDate && endDate) {
+    // Specific date range mode: dates are in JST (YYYY-MM-DD)
+    // Convert JST dates to UTC timestamps for DB query
+    const startUtc = new Date(`${startDate}T00:00:00+09:00`);
+    const endUtc = new Date(`${endDate}T23:59:59+09:00`);
+    timeCondition = drizzleSql`${metrics.timestamp} >= ${startUtc} AND ${metrics.timestamp} <= ${endUtc}`;
+  } else {
+    // Legacy mode: last N days
+    const days = Math.max(1, parseInt(c.req.query("days") ?? "30"));
+    timeCondition = drizzleSql`${metrics.timestamp} > NOW() - MAKE_INTERVAL(days => ${days}::integer)`;
+  }
 
   const rows = await db
     .select({
@@ -107,9 +125,7 @@ app.get("/api/event-groups", async (c) => {
     })
     .from(metrics)
     .innerJoin(instances, eq(metrics.instanceId, instances.id))
-    .where(days > 0
-      ? drizzleSql`${metrics.timestamp} > NOW() - MAKE_INTERVAL(days => ${days}::integer)`
-      : undefined)
+    .where(timeCondition)
     .orderBy(desc(metrics.timestamp));
 
   // Fetch all instances for lookup
