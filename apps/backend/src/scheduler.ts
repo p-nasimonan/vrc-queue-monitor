@@ -8,8 +8,13 @@ const DAY_MAP: Record<string, number> = {
 };
 
 function parseTime(str: string): { hour: number; minute: number } {
-  const [h, m] = str.split(":").map(Number);
-  return { hour: h ?? 0, minute: m ?? 0 };
+  const [hs, ms] = str.split(":");
+  const hour = parseInt(hs ?? "", 10);
+  const minute = parseInt(ms ?? "", 10);
+  return {
+    hour: Number.isFinite(hour) ? hour : 0,
+    minute: Number.isFinite(minute) ? minute : 0,
+  };
 }
 
 function parseDays(str: string): number[] {
@@ -36,15 +41,20 @@ function jstComponents(d: Date) {
     hour12: false,
   });
   const parts = Object.fromEntries(fmt.formatToParts(d).map((p) => [p.type, p.value]));
+  const year = parseInt(parts.year!);
+  const month = parseInt(parts.month!) - 1;
+  const day = parseInt(parts.day!);
+  // weekday: compute from JST calendar date (not from d.getDay() which uses local TZ)
+  // weekday: 0=Mon ... 6=Sun (ISO)
+  const weekday = (new Date(Date.UTC(year, month, day, 12)).getUTCDay() + 6) % 7;
   return {
-    year: parseInt(parts.year!),
-    month: parseInt(parts.month!) - 1,
-    day: parseInt(parts.day!),
+    year,
+    month,
+    day,
     hour: parseInt(parts.hour!),
     minute: parseInt(parts.minute!),
     second: parseInt(parts.second!),
-    // weekday: 0=Mon ... 6=Sun (ISO)
-    weekday: (d.getDay() + 6) % 7, // JS Sunday=0, convert to Mon=0
+    weekday,
   };
 }
 

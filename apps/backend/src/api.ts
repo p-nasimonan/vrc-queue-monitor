@@ -87,13 +87,17 @@ app.get("/api/instances/:id", async (c) => {
 app.get("/api/event-groups", async (c) => {
   const startDate = c.req.query("start_date");
   const endDate = c.req.query("end_date");
+  const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
-  let timeCondition;
-  if (startDate && endDate) {
+  let timeCondition: ReturnType<typeof drizzleSql> | undefined;
+  if (startDate && endDate && dateRegex.test(startDate) && dateRegex.test(endDate)) {
     // Specific date range mode: dates are in JST (YYYY-MM-DD)
     // Convert JST dates to UTC timestamps for DB query
     const startUtc = new Date(`${startDate}T00:00:00+09:00`);
     const endUtc = new Date(`${endDate}T23:59:59+09:00`);
+    if (isNaN(startUtc.getTime()) || isNaN(endUtc.getTime())) {
+      return c.json({ error: "Invalid date format" }, 400);
+    }
     timeCondition = drizzleSql`${metrics.timestamp} >= ${startUtc} AND ${metrics.timestamp} <= ${endUtc}`;
   } else {
     // Legacy mode: last N days

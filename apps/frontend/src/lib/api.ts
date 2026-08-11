@@ -277,9 +277,8 @@ export async function fetchEventGroupsByDate(startDate: string, endDate: string)
   }
 
   try {
-    const res = await fetchApi(
-      `/api/event-groups?start_date=${startDate}&end_date=${endDate}`
-    );
+    const params = new URLSearchParams({ start_date: startDate, end_date: endDate });
+    const res = await fetchApi(`/api/event-groups?${params.toString()}`);
 
     if (!res.ok) {
       throw new Error(`API error: ${res.status}`);

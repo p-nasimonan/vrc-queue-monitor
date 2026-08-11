@@ -13,44 +13,48 @@ const COLUMN_MIGRATIONS: ColumnMigration[] = [
   ["metrics",   "queue_enabled",       "ALTER TABLE metrics ADD COLUMN queue_enabled BOOLEAN NOT NULL DEFAULT FALSE"],
 ];
 
-async function columnExists(table: string, column: string): Promise<boolean> {
-  const rows = await sql`
+export async function runMigrations(): Promise<void> {
+  await sql.begin(async (tx) => {
+    // Set timeouts within the transaction (matching Python behavior)
+    await tx`SET LOCAL lock_timeout = '3s'`;
+    await tx`SET LOCAL statement_timeout = '10s'`;
+
+    let applied = 0;
+
+    for (const [table, column, ddl] of COLUMN_MIGRATIONS) {
+      if (!(await columnExists(tx, table, column))) {
+        await tx.unsafe(ddl);
+        applied++;
+      }
+    }
+
+    if (!(await columnHasDefault(tx, "metrics", "current_users"))) {
+      await tx`ALTER TABLE metrics ALTER COLUMN current_users SET DEFAULT 0`;
+      applied++;
+    }
+
+    if (applied > 0) {
+      console.log(`[migrate] Applied ${applied} migration(s)`);
+    } else {
+      console.log("[migrate] Already up to date");
+    }
+  });
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function columnExists(tx: any, table: string, column: string): Promise<boolean> {
+  const rows = await tx`
     SELECT 1 FROM information_schema.columns
     WHERE table_name = ${table} AND column_name = ${column}
   `;
   return rows.length > 0;
 }
 
-async function columnHasDefault(table: string, column: string): Promise<boolean> {
-  const rows = await sql<{ column_default: string | null }[]>`
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function columnHasDefault(tx: any, table: string, column: string): Promise<boolean> {
+  const rows = await tx<{ column_default: string | null }[]>`
     SELECT column_default FROM information_schema.columns
     WHERE table_name = ${table} AND column_name = ${column}
   `;
   return rows.length > 0 && rows[0].column_default != null;
-}
-
-export async function runMigrations(): Promise<void> {
-  // Set timeouts to prevent migration from blocking on locks (matching Python behavior)
-  await sql`SET LOCAL lock_timeout = '3s'`;
-  await sql`SET LOCAL statement_timeout = '10s'`;
-
-  let applied = 0;
-
-  for (const [table, column, ddl] of COLUMN_MIGRATIONS) {
-    if (!(await columnExists(table, column))) {
-      await sql.unsafe(ddl);
-      applied++;
-    }
-  }
-
-  if (!(await columnHasDefault("metrics", "current_users"))) {
-    await sql`ALTER TABLE metrics ALTER COLUMN current_users SET DEFAULT 0`;
-    applied++;
-  }
-
-  if (applied > 0) {
-    console.log(`[migrate] Applied ${applied} migration(s)`);
-  } else {
-    console.log("[migrate] Already up to date");
-  }
 }

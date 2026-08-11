@@ -40,7 +40,9 @@ export function EventList({ initialEvents, siteName }: EventListProps) {
 
   useEffect(() => {
     const today = new Date();
-    setStartDate(formatDateInput(new Date(today.getFullYear(), today.getMonth() - 1, today.getDate())));
+    const start = new Date(today);
+    start.setDate(start.getDate() - config.displayDays);
+    setStartDate(formatDateInput(start));
     setEndDate(formatDateInput(today));
     setLastUpdated(new Date());
     setNow(new Date());
