@@ -15,7 +15,7 @@ app.use("*", cors({ origin: corsOrigins, credentials: true }));
 // Helpers
 // ---------------------------------------------------------------------------
 
-function computeMetric(
+export function computeMetric(
   nUsers: number,
   queueSize: number,
   capacity: number,
@@ -30,7 +30,7 @@ function computeMetric(
   return { currentUsers: nUsers, effectiveQueue: queueSize };
 }
 
-function eventDateJst(createdAt: Date): string {
+export function eventDateJst(createdAt: Date): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Tokyo",
     year: "numeric",
@@ -234,7 +234,11 @@ app.get("/api/metrics", async (c) => {
 // Start
 // ---------------------------------------------------------------------------
 
-const port = parseInt(process.env.API_PORT ?? "8000");
-console.log(`[api] Starting on port ${port}`);
+// Don't start server when imported (e.g. during tests)
+if (process.env.VITEST === undefined) {
+  const port = parseInt(process.env.API_PORT ?? "8000");
+  console.log(`[api] Starting on port ${port}`);
+  serve({ fetch: app.fetch, port });
+}
 
-serve({ fetch: app.fetch, port });
+export { app };
