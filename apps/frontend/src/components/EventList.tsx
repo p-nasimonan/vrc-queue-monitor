@@ -40,7 +40,7 @@ export function EventList({ initialEvents, siteName }: EventListProps) {
 
   useEffect(() => {
     const today = new Date();
-    setStartDate(formatDateInput(new Date(today.getFullYear(), today.getMonth() - 1, today.getDate()))); // 1 month ago
+    setStartDate(formatDateInput(new Date(today.getFullYear(), today.getMonth() - 1, today.getDate())));
     setEndDate(formatDateInput(today));
     setLastUpdated(new Date());
     setNow(new Date());
@@ -106,7 +106,6 @@ export function EventList({ initialEvents, siteName }: EventListProps) {
       <Header lastUpdated={lastUpdated} siteName={siteName} />
       <ChartControls />
 
-      {/* モバイルの固定ボトムバー分パディング */}
       <main className={css({ maxW: "1400px", mx: "auto", px: 4, py: 4, pb: { base: 20, md: 4 } })}>
         {/* 表示期間コントロール */}
         <div
@@ -129,7 +128,6 @@ export function EventList({ initialEvents, siteName }: EventListProps) {
             表示期間
           </span>
 
-          {/* Days dropdown mode */}
           <div className={css({ display: "flex", alignItems: "center", gap: 1 })}>
             <select
               value={displayDays}
@@ -157,7 +155,6 @@ export function EventList({ initialEvents, siteName }: EventListProps) {
 
             <span className={css({ fontSize: "xs", color: "text.muted", mx: 1 })}>or</span>
 
-            {/* Date range mode */}
             <input
               type="date"
               value={startDate}
@@ -231,7 +228,6 @@ export function EventList({ initialEvents, siteName }: EventListProps) {
           )}
         </div>
 
-      {/* ローディングインジケーター */}
         {isLoading && (
           <div
             className={css({
@@ -251,7 +247,6 @@ export function EventList({ initialEvents, siteName }: EventListProps) {
           </div>
         )}
 
-        {/* バックエンド接続エラー警告 */}
         {apiError && (
           <div
             className={css({
@@ -289,7 +284,6 @@ export function EventList({ initialEvents, siteName }: EventListProps) {
           </div>
         )}
 
-        {/* イベント一覧 */}
         {events.length === 0 ? (
           <div
             className={css({
