@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - backend-ts
     tags:
       - 'v*.*.*'
     paths:
@@ -60,10 +59,10 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}}
-            type=sha,prefix=v0.,format=short,enable=${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/backend-ts' }}
+            type=sha,prefix=v0.,format=short,enable=${{ github.ref == 'refs/heads/main' }}
             type=sha,prefix=sha-,format=short
             type=ref,event=branch
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/backend-ts' }}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
 
       - name: Build and push Backend
         uses: docker/build-push-action@v6
