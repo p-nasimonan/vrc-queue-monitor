@@ -8,14 +8,18 @@ on:
       - 'v*.*.*'
     paths:
       - "apps/frontend/**"
+      - "package.json"
       - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
       - ".github/workflows/docker-frontend.yml"
   pull_request:
     branches:
       - main
     paths:
       - "apps/frontend/**"
+      - "package.json"
       - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
   workflow_dispatch:
 
 env:

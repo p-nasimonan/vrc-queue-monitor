@@ -271,6 +271,26 @@ export async function fetchEventGroups(days: number = 30): Promise<EventGroup[]>
   }
 }
 
+export async function fetchEventGroupsByDate(startDate: string, endDate: string): Promise<EventGroup[]> {
+  if (process.env.NEXT_PUBLIC_USE_MOCK_API === "true") {
+    return generateMockData();
+  }
+
+  try {
+    const params = new URLSearchParams({ start_date: startDate, end_date: endDate });
+    const res = await fetchApi(`/api/event-groups?${params.toString()}`);
+
+    if (!res.ok) {
+      throw new Error(`API error: ${res.status}`);
+    }
+
+    return await res.json();
+  } catch (error) {
+    console.error("Failed to fetch event groups:", error);
+    throw error;
+  }
+}
+
 export async function fetchInstance(instanceId: number): Promise<Instance> {
   const res = await fetchApi(`/api/instances/${instanceId}`);
   if (!res.ok) throw new Error(`API error: ${res.status}`);
