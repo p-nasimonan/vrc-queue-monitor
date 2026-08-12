@@ -1,7 +1,5 @@
-"use client";
 
-import Link from "next/link";
-import Image from "next/image";
+import { Link } from "react-router-dom";
 import { css } from "../../styled-system/css";
 import type { InstanceWithMetrics } from "@/lib/api";
 import { QueueChart } from "./QueueChart";
@@ -59,12 +57,16 @@ export function InstanceCard({ instance, isLive = false, timeRangeMs }: Instance
         })}
       >
         {instance.world_thumbnail_url && (
-          <Image
+          <img
             src={instance.world_thumbnail_url}
             alt={instance.world_name}
-            fill
-            style={{ objectFit: "contain" }}
-            unoptimized
+            className={css({
+              position: "absolute",
+              inset: 0,
+              width: "100%",
+              height: "100%",
+              objectFit: "contain",
+            })}
           />
         )}
         {instance.region && (
@@ -202,7 +204,7 @@ export function InstanceCard({ instance, isLive = false, timeRangeMs }: Instance
         )}
 
         <Link
-          href={`/instance/${instance.id}`}
+          to={`/instance/${instance.id}`}
           className={css({
             fontSize: "xs",
             color: "accent",

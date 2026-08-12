@@ -1,6 +1,5 @@
 FROM node:22-alpine AS base
 
-# Install pnpm
 RUN corepack enable && corepack prepare pnpm@10.30.0 --activate
 
 WORKDIR /app
@@ -20,30 +19,19 @@ COPY apps/frontend/ .
 # Generate Panda CSS
 RUN pnpm prepare
 
-# Build
-ENV NEXT_TELEMETRY_DISABLED=1
+# Build (静的アセットを dist/ に出力)
 RUN pnpm build
 
 # Runner
-FROM base AS runner
-WORKDIR /app
+FROM nginx:1.27-alpine AS runner
 
-ENV NODE_ENV=production
-ENV NEXT_TELEMETRY_DISABLED=1
+RUN apk add --no-cache gettext
 
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 nextjs
+COPY --from=builder /app/dist /usr/share/nginx/html
+COPY apps/frontend/nginx.conf.template /etc/nginx/templates/nginx.conf.template
+COPY apps/frontend/docker-entrypoint.sh /docker-entrypoint.sh
+RUN chmod +x /docker-entrypoint.sh
 
-# publicディレクトリが存在しない場合に備えて先に作成
-RUN mkdir -p ./public
-COPY --from=builder /app/public ./public
-COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+EXPOSE 80
 
-USER nextjs
-
-EXPOSE 3000
-ENV PORT=3000
-ENV HOSTNAME="0.0.0.0"
-
-CMD ["node", "server.js"]
+ENTRYPOINT ["/docker-entrypoint.sh"]

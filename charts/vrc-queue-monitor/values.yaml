@@ -21,15 +21,15 @@ frontend:
       memory: 512Mi
   service:
     type: ClusterIP
-    port: 3000
-  ## フロントエンドの環境変数（ConfigMap に書き出される）
+    port: 80
+  ## フロントエンドの環境変数（ConfigMap に書き出される。nginx entrypoint が起動時に読む）
   config:
-    NEXT_PUBLIC_SITE_NAME: "VRC Queue Monitor"
-    NEXT_PUBLIC_REFRESH_INTERVAL: "60000"
-    NEXT_PUBLIC_DISPLAY_DAYS: "30"
-    NEXT_PUBLIC_DEFAULT_THEME: "light"
-    NEXT_PUBLIC_USE_MOCK_API: "false"
-    ## BACKEND_API_URL はサーバーサイド変数。自動設定される（backendApi.service.name:port）
+    SITE_NAME: "VRC Queue Monitor"
+    REFRESH_INTERVAL: "60000"
+    DISPLAY_DAYS: "30"
+    DEFAULT_THEME: "light"
+    USE_MOCK_API: "false"
+    ## BACKEND_API_URL は自動設定される（backendApi.service.name:port）
     ## 上書きしたい場合は以下をコメントアウト
     # BACKEND_API_URL: "https://api.example.com"
 

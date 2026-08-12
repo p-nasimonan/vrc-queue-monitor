@@ -1,11 +1,9 @@
-"use client";
 
 import { css, cx } from "../../styled-system/css";
 import { ThemeToggle } from "./ThemeToggle";
 import { config } from "@/lib/config";
 import { ConfigPanel } from "./ConfigPanel";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { Link, useLocation } from "react-router-dom";
 
 interface HeaderProps {
   lastUpdated?: Date | null;
@@ -13,7 +11,7 @@ interface HeaderProps {
 }
 
 export function Header({ lastUpdated, siteName }: HeaderProps) {
-  const pathname = usePathname();
+  const { pathname } = useLocation();
 
   return (
     <header
@@ -55,8 +53,8 @@ export function Header({ lastUpdated, siteName }: HeaderProps) {
           </div>
 
           <nav className={css({ display: "flex", gap: 4, ml: 4 })}>
-            <Link 
-              href="/" 
+            <Link
+              to="/"
               className={css({
                 fontSize: "sm",
                 fontWeight: "600",
@@ -70,8 +68,8 @@ export function Header({ lastUpdated, siteName }: HeaderProps) {
             >
               グラフ表示
             </Link>
-            <Link 
-              href="/table" 
+            <Link
+              to="/table"
               className={css({
                 fontSize: "sm",
                 fontWeight: "600",

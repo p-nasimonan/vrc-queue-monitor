@@ -2,86 +2,11 @@
  * Backend API Client
  */
 
-type NetworkErrorLike = Error & {
-  cause?: {
-    code?: string;
-  };
-};
+import { config } from "./config";
 
-const RETRYABLE_DNS_CODES = new Set(["EAI_AGAIN", "ENOTFOUND", "ECONNREFUSED", "ETIMEDOUT"]);
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-const isRetryableNetworkError = (error: unknown): boolean => {
-  const code = (error as NetworkErrorLike | undefined)?.cause?.code;
-  return typeof code === "string" && RETRYABLE_DNS_CODES.has(code);
-};
-
-const normalizeBaseUrl = (url: string): string => url.replace(/\/+$/, "");
-
-const getServerApiBases = (): string[] => {
-  const configured = process.env.BACKEND_API_URL;
-  const namespace = process.env.POD_NAMESPACE;
-  const candidates: string[] = [];
-
-  if (configured) {
-    candidates.push(normalizeBaseUrl(configured));
-
-    // k8s短縮名が不安定な環境向けにFQDN候補を追加
-    if (namespace) {
-      try {
-        const parsed = new URL(configured);
-        if (!parsed.hostname.includes(".svc.")) {
-          const hostWithNs = `${parsed.hostname}.${namespace}.svc.cluster.local`;
-          const port = parsed.port ? `:${parsed.port}` : "";
-          candidates.push(`${parsed.protocol}//${hostWithNs}${port}`);
-        }
-      } catch {
-        // invalid BACKEND_API_URL は既存候補のみで処理
-      }
-    }
-  }
-
-  candidates.push("http://api:8000", "http://localhost:8000");
-
-  return [...new Set(candidates)];
-};
-
-const fetchWithServerFallback = async (path: string): Promise<Response> => {
-  const bases = getServerApiBases();
-  let lastError: unknown = new Error("No API base candidates available");
-
-  for (const base of bases) {
-    const url = `${base}${path}`;
-
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      try {
-        return await fetch(url, { cache: "no-store" });
-      } catch (error) {
-        lastError = error;
-        if (!isRetryableNetworkError(error) || attempt === 2) {
-          break;
-        }
-        await wait(300 * attempt);
-      }
-    }
-  }
-
-  throw lastError;
-};
-
-const fetchApi = async (path: string): Promise<Response> => {
-  if (typeof window === "undefined") {
-    return fetchWithServerFallback(path);
-  }
-  return fetch(path, { cache: "no-store" });
-};
-
-/**
- * クライアント・サーバーともに /api/... の相対パスを利用する。
- * サーバーサイドのみ、名前解決失敗時に BACKEND_API_URL とフォールバック候補で再試行する。
- * 実際のバックエンド中継は src/app/api/[...path]/route.ts が担当する。
- */
+// /api/... の相対パスでバックエンドへアクセスする。
+// 実際の中継は開発時は vite の server.proxy、本番は nginx の proxy_pass が担当する。
+const fetchApi = (path: string): Promise<Response> => fetch(path, { cache: "no-store" });
 
 // 型定義
 export interface Instance {
@@ -253,7 +178,7 @@ function generateMockData(): EventGroup[] {
 // API呼び出し関数
 export async function fetchEventGroups(days: number = 30): Promise<EventGroup[]> {
   // モックモード
-  if (process.env.NEXT_PUBLIC_USE_MOCK_API === "true") {
+  if (config.useMockApi) {
     return generateMockData();
   }
 
@@ -272,7 +197,7 @@ export async function fetchEventGroups(days: number = 30): Promise<EventGroup[]>
 }
 
 export async function fetchEventGroupsByDate(startDate: string, endDate: string): Promise<EventGroup[]> {
-  if (process.env.NEXT_PUBLIC_USE_MOCK_API === "true") {
+  if (config.useMockApi) {
     return generateMockData();
   }
 
@@ -298,7 +223,7 @@ export async function fetchInstance(instanceId: number): Promise<Instance> {
 }
 
 export async function fetchInstances(activeOnly: boolean = true): Promise<Instance[]> {
-  if (process.env.NEXT_PUBLIC_USE_MOCK_API === "true") {
+  if (config.useMockApi) {
     return [];
   }
 
@@ -317,7 +242,7 @@ export async function fetchInstances(activeOnly: boolean = true): Promise<Instan
 }
 
 export async function fetchMetrics(instanceId?: number, hours: number = 24): Promise<Metric[]> {
-  if (process.env.NEXT_PUBLIC_USE_MOCK_API === "true") {
+  if (config.useMockApi) {
     return [];
   }
 
@@ -341,7 +266,7 @@ export async function fetchMetrics(instanceId?: number, hours: number = 24): Pro
 }
 
 export async function checkApiHealth(): Promise<boolean> {
-  if (process.env.NEXT_PUBLIC_USE_MOCK_API === "true") {
+  if (config.useMockApi) {
     return true;
   }
 
@@ -355,7 +280,7 @@ export async function checkApiHealth(): Promise<boolean> {
 
 export async function fetchConfig(): Promise<MonitorConfig> {
   // モックモード
-  if (process.env.NEXT_PUBLIC_USE_MOCK_API === "true") {
+  if (config.useMockApi) {
     // 次のイベントを翌日の22時に設定（モック）
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);

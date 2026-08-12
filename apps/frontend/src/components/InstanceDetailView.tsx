@@ -1,7 +1,5 @@
-"use client";
 
-import Link from "next/link";
-import Image from "next/image";
+import { Link } from "react-router-dom";
 import { css } from "../../styled-system/css";
 import type { Instance, Metric } from "@/lib/api";
 import { QueueChart } from "./QueueChart";
@@ -47,7 +45,7 @@ export function InstanceDetailView({ instance, metrics }: InstanceDetailViewProp
         })}
       >
         <Link
-          href="/"
+          to="/"
           className={css({
             fontSize: "sm",
             color: "accent",
@@ -78,12 +76,16 @@ export function InstanceDetailView({ instance, metrics }: InstanceDetailViewProp
           {/* サムネイル (カードと同サイズ 200×150) */}
           {instance.world_thumbnail_url && (
             <div className={css({ position: "relative", width: "200px", height: "150px", bg: "bg.subtle", flexShrink: 0 })}>
-              <Image
+              <img
                 src={instance.world_thumbnail_url}
                 alt={instance.world_name}
-                fill
-                style={{ objectFit: "contain" }}
-                unoptimized
+                className={css({
+                  position: "absolute",
+                  inset: 0,
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "contain",
+                })}
               />
             </div>
           )}

@@ -79,7 +79,7 @@ services:
     restart: unless-stopped
     command: ["python", "api.py"]
 
-  # Frontend Viewer (Next.js)
+  # Frontend Viewer (Vite SPA served by nginx)
   frontend:
     build:
       context: .
@@ -91,13 +91,13 @@ services:
         condition: service_started
     environment:
       BACKEND_API_URL: ${BACKEND_API_URL:-http://api:8000}
-      NEXT_PUBLIC_USE_MOCK_API: "false"
-      NEXT_PUBLIC_SITE_NAME: ${NEXT_PUBLIC_SITE_NAME:-VRC Queue Monitor}
-      NEXT_PUBLIC_REFRESH_INTERVAL: ${NEXT_PUBLIC_REFRESH_INTERVAL:-60000}
-      NEXT_PUBLIC_DISPLAY_DAYS: ${NEXT_PUBLIC_DISPLAY_DAYS:-30}
-      NEXT_PUBLIC_DEFAULT_THEME: ${NEXT_PUBLIC_DEFAULT_THEME:-light}
+      USE_MOCK_API: "false"
+      SITE_NAME: ${SITE_NAME:-VRC Queue Monitor}
+      REFRESH_INTERVAL: ${REFRESH_INTERVAL:-60000}
+      DISPLAY_DAYS: ${DISPLAY_DAYS:-30}
+      DEFAULT_THEME: ${DEFAULT_THEME:-light}
     ports:
-      - "${FRONTEND_PORT:-3000}:3000"
+      - "${FRONTEND_PORT:-3000}:80"
     restart: unless-stopped
 
 volumes:

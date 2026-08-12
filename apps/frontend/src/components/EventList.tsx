@@ -1,4 +1,3 @@
-"use client";
 
 import { useEffect, useState, useCallback } from "react";
 import { css } from "../../styled-system/css";
@@ -98,6 +97,7 @@ export function EventList({ initialEvents, siteName }: EventListProps) {
 
   useEffect(() => {
     if (!useDateRange) {
+      refreshEvents();
       const interval = setInterval(() => refreshEvents(), config.refreshInterval);
       return () => clearInterval(interval);
     }

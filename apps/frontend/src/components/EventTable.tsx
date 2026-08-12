@@ -1,4 +1,3 @@
-"use client";
 
 import React, { useEffect, useState, useCallback } from "react";
 import { css } from "../../styled-system/css";
@@ -34,6 +33,7 @@ export function EventTable({ initialEvents, siteName }: EventTableProps) {
   }, []);
 
   useEffect(() => {
+    refreshEvents();
     const interval = setInterval(refreshEvents, config.refreshInterval);
     return () => clearInterval(interval);
   }, [refreshEvents]);

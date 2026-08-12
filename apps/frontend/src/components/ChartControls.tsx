@@ -1,4 +1,3 @@
-"use client";
 
 import { css } from "../../styled-system/css";
 import { useChartSettings } from "@/contexts/ChartSettings";

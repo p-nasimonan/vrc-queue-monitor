@@ -1,22 +1,28 @@
-// 環境変数から設定を取得
-// API URLはapi.tsのgetApiBase()で管理（サーバー/クライアント双方に対応）
+// 実行時設定: k8s ConfigMap の値は entrypoint が生成する /config.js で
+// window.__CONFIG__ に注入される（ビルド後の環境でも変更可能にするため）。
+// ローカル開発時は vite の import.meta.env.VITE_* を使う。
+
+declare global {
+  interface Window {
+    __CONFIG__?: Record<string, string>;
+  }
+}
+
+const runtimeConfig = (typeof window !== "undefined" && window.__CONFIG__) || {};
+
+const get = (key: string, viteKey: string, fallback: string): string =>
+  runtimeConfig[key] || import.meta.env[viteKey] || fallback;
 
 export const config = {
-  // サイト設定
-  siteName: process.env.NEXT_PUBLIC_SITE_NAME || "VRC Queue Monitor",
+  siteName: get("SITE_NAME", "VITE_SITE_NAME", "VRC Queue Monitor"),
 
-  // API設定
-  useMockApi: process.env.NEXT_PUBLIC_USE_MOCK_API === "true",
+  useMockApi: get("USE_MOCK_API", "VITE_USE_MOCK_API", "false") === "true",
 
-  // 自動更新間隔（ミリ秒）
-  refreshInterval: parseInt(process.env.NEXT_PUBLIC_REFRESH_INTERVAL || "60000"),
+  refreshInterval: parseInt(get("REFRESH_INTERVAL", "VITE_REFRESH_INTERVAL", "60000")),
 
-  // 表示するイベント日数
-  displayDays: parseInt(process.env.NEXT_PUBLIC_DISPLAY_DAYS || "30"),
+  displayDays: parseInt(get("DISPLAY_DAYS", "VITE_DISPLAY_DAYS", "30")),
 
-  // デフォルトテーマ
-  defaultTheme: (process.env.NEXT_PUBLIC_DEFAULT_THEME || "light") as "light" | "dark",
+  defaultTheme: get("DEFAULT_THEME", "VITE_DEFAULT_THEME", "light") as "light" | "dark",
 
-  // タイムゾーン（チャート・時刻表示に使用）
-  timezone: process.env.NEXT_PUBLIC_TIMEZONE || "Asia/Tokyo",
+  timezone: get("TIMEZONE", "VITE_TIMEZONE", "Asia/Tokyo"),
 };

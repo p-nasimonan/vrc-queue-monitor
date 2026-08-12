@@ -1,0 +1,31 @@
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # クリックジャッキング防止
+    add_header X-Frame-Options "DENY" always;
+    # MIMEスニッフィング防止
+    add_header X-Content-Type-Options "nosniff" always;
+    # リファラ情報を最小化
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    # 権限ポリシー（不要なブラウザ機能を無効化）
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+
+    # 実行時に ConfigMap の値を注入する config.js は毎回最新を返す
+    location = /config.js {
+        add_header Cache-Control "no-store";
+    }
+
+    # バックエンドAPI（読み取り専用エンドポイントのみ）へ中継
+    location /api/ {
+        proxy_pass ${BACKEND_API_URL}/api/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+    }
+
+    location / {
+        try_files $uri /index.html;
+    }
+}
