@@ -23,7 +23,7 @@ spec:
           image: {{ include "vrc-queue-monitor.image" (dict "root" . "name" .Values.backendCollector.image.name "tag" (coalesce .Values.backendCollector.image.tag .Values.backend.image.tag)) }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           workingDir: /app/apps/backend
-          command: {{ toJson (default (list "node_modules/.bin/tsx" "src/main.ts") .Values.backendCollector.command) }}
+          command: {{ toJson (default (list "node" "dist/main.js") .Values.backendCollector.command) }}
           envFrom:
             - configMapRef:
                 name: {{ .Release.Name }}-backend-config

@@ -62,7 +62,7 @@ backendApi:
   image:
     name: backend
     tag: ""
-  command: ["node_modules/.bin/tsx", "src/api.ts"]
+  command: ["node", "dist/api.js"]
   resources:
     requests:
       cpu: 100m
@@ -80,7 +80,7 @@ backendCollector:
   image:
     name: backend
     tag: ""
-  command: ["node_modules/.bin/tsx", "src/main.ts"]
+  command: ["node", "dist/main.js"]
   resources:
     requests:
       cpu: 100m

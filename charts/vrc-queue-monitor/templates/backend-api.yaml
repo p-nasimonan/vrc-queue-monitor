@@ -23,7 +23,7 @@ spec:
           image: {{ include "vrc-queue-monitor.image" (dict "root" . "name" .Values.backendApi.image.name "tag" (coalesce .Values.backendApi.image.tag .Values.backend.image.tag)) }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           workingDir: /app/apps/backend
-          command: {{ toJson (default (list "node_modules/.bin/tsx" "src/api.ts") .Values.backendApi.command) }}
+          command: {{ toJson (default (list "node" "dist/api.js") .Values.backendApi.command) }}
           ports:
             - containerPort: {{ .Values.backendApi.service.port }}
           envFrom:
@@ -41,6 +41,8 @@ spec:
             httpGet:
               path: /
               port: {{ .Values.backendApi.service.port }}
+            initialDelaySeconds: 5
+            timeoutSeconds: 3
             failureThreshold: 30
             periodSeconds: 5
           readinessProbe:
