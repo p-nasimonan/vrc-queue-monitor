@@ -5,6 +5,7 @@ import { eq, desc, sql as drizzleSql } from "drizzle-orm";
 import { db } from "./db/index";
 import { instances, metrics } from "./db/schema";
 import { ScheduleConfig } from "./scheduler";
+import { runMigrations } from "./migrate";
 
 const app = new Hono();
 
@@ -98,7 +99,7 @@ app.get("/api/event-groups", async (c) => {
     if (isNaN(startUtc.getTime()) || isNaN(endUtc.getTime())) {
       return c.json({ error: "Invalid date format" }, 400);
     }
-    timeCondition = drizzleSql`${metrics.timestamp} >= ${startUtc} AND ${metrics.timestamp} <= ${endUtc}`;
+    timeCondition = drizzleSql`${metrics.timestamp} >= ${startUtc.toISOString()} AND ${metrics.timestamp} <= ${endUtc.toISOString()}`;
   } else {
     // Legacy mode: last N days
     const days = Math.max(1, parseInt(c.req.query("days") ?? "30"));
@@ -257,8 +258,17 @@ app.get("/api/metrics", async (c) => {
 // Don't start server when imported (e.g. during tests)
 if (process.env.VITEST === undefined) {
   const port = parseInt(process.env.API_PORT ?? "8000");
-  console.log(`[api] Starting on port ${port}`);
-  serve({ fetch: app.fetch, port });
+  // collector (main.ts) がまだマイグレーションを適用していない場合に備え、
+  // API起動時にも自前で確認・適用する（冪等なので二重実行しても問題ない）
+  runMigrations()
+    .then(() => {
+      console.log(`[api] Starting on port ${port}`);
+      serve({ fetch: app.fetch, port });
+    })
+    .catch((err) => {
+      console.error("[api] Migration failed:", err);
+      process.exit(1);
+    });
 }
 
 export { app };
