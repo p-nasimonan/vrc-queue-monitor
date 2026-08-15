@@ -7,7 +7,7 @@
 Chart は GitHub Pages で公開されています。
 
 ```bash
-helm repo add vrc-queue-monitor https://p-nasimonan.github.io/vrc-queue-monitor/
+helm repo add vrc-queue-monitor https://ieyoukan.github.io/vrc-queue-monitor/
 helm repo update
 ```
 
@@ -78,8 +78,8 @@ image:
 
 | コンポーネント | イメージ |
 |---|---|
-| frontend | `ghcr.io/p-nasimonan/vrc-queue-monitor/frontend` |
-| backend (API + Collector) | `ghcr.io/p-nasimonan/vrc-queue-monitor/backend` |
+| frontend | `ghcr.io/ieyoukan/vrc-queue-monitor/frontend` |
+| backend (API + Collector) | `ghcr.io/ieyoukan/vrc-queue-monitor/backend` |
 
 CI/CD で `main` ブランチへのプッシュ時に自動ビルド・プッシュされます。
 

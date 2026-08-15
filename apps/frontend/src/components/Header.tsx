@@ -96,7 +96,7 @@ export function Header({ lastUpdated, siteName }: HeaderProps) {
             {config.refreshInterval / 1000}秒ごとに更新
           </span>
           <a
-            href="https://github.com/p-nasimonan/vrc-queue-monitor"
+            href="https://github.com/ieyoukan/vrc-queue-monitor"
             target="_blank"
             rel="noopener noreferrer"
             className={css({

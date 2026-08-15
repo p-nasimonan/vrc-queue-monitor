@@ -1,7 +1,7 @@
 ## ── イメージ設定 ─────────────────────────────────────
 image:
   registry: ghcr.io
-  repository: p-nasimonan/vrc-queue-monitor
+  repository: ieyoukan/vrc-queue-monitor
   pullPolicy: IfNotPresent
   tag: "latest"  # 空のときは Chart.yaml の appVersion を使用
 

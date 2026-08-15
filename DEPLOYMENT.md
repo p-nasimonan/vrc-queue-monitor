@@ -168,7 +168,7 @@ helm install vrc-queue-monitor ./charts/vrc-queue-monitor \
 3. 以下の情報を入力:
    - Application Name: `vrc-queue-monitor`
    - Project: `default`
-   - Repository URL: `https://github.com/p-nasimonan/vrc-queue-monitor.git`
+   - Repository URL: `https://github.com/ieyoukan/vrc-queue-monitor.git`
    - Path: `charts/vrc-queue-monitor`
    - Cluster: `in-cluster`
    - Namespace: `vrc-queue-monitor`
@@ -204,8 +204,8 @@ git push
 ```yaml
 annotations:
   argocd-image-updater.argoproj.io/image-list: |
-    backend=ghcr.io/p-nasimonan/vrc-queue-monitor/backend,
-    frontend=ghcr.io/p-nasimonan/vrc-queue-monitor/frontend
+    backend=ghcr.io/ieyoukan/vrc-queue-monitor/backend,
+    frontend=ghcr.io/ieyoukan/vrc-queue-monitor/frontend
   argocd-image-updater.argoproj.io/backend.update-strategy: latest
   argocd-image-updater.argoproj.io/frontend.update-strategy: latest
 ```
@@ -231,7 +231,7 @@ FROM python:3.11-slim AS production
 # イメージを再ビルド
 docker buildx build --platform linux/amd64,linux/arm64 \
   --target production \
-  -t ghcr.io/p-nasimonan/vrc-queue-monitor/backend:latest \
+  -t ghcr.io/ieyoukan/vrc-queue-monitor/backend:latest \
   ./apps/backend --push
 ```
 
@@ -249,7 +249,7 @@ gh api /user/packages/container/vrc-queue-monitor%2Fbackend/versions
 
 # 存在するタグに手動で変更
 kubectl set image deployment/vrc-queue-monitor-backend-api \
-  backend-api=ghcr.io/p-nasimonan/vrc-queue-monitor/backend:latest \
+  backend-api=ghcr.io/ieyoukan/vrc-queue-monitor/backend:latest \
   -n vrc-queue-monitor
 ```
 
@@ -302,10 +302,10 @@ git tag v1.0.0
 git push origin v1.0.0
 
 # GitHub Actions が自動でビルド＆プッシュ
-# - ghcr.io/p-nasimonan/vrc-queue-monitor/backend:1.0.0
-# - ghcr.io/p-nasimonan/vrc-queue-monitor/backend:1.0
-# - ghcr.io/p-nasimonan/vrc-queue-monitor/backend:1
-# - ghcr.io/p-nasimonan/vrc-queue-monitor/backend:latest
+# - ghcr.io/ieyoukan/vrc-queue-monitor/backend:1.0.0
+# - ghcr.io/ieyoukan/vrc-queue-monitor/backend:1.0
+# - ghcr.io/ieyoukan/vrc-queue-monitor/backend:1
+# - ghcr.io/ieyoukan/vrc-queue-monitor/backend:latest
 ```
 
 ### 手動ビルドトリガー
