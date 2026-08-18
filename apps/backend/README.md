@@ -28,15 +28,16 @@ DB_PASSWORD=postgres                 # データベースパスワード
 TOTP_SECRET=YOURBASE32SECRET         # 2FA有効時に必要（Base32形式、スペースなし）
 ```
 
-### スケジュール設定
+### 収集設定（コレクター）
+
+常時監視なのでスケジュール設定は不要です。必要に応じて収集間隔だけ変更してください。
 
 ```bash
-SCHEDULE_TYPE=always                 # always | weekday | day_of_month
-SCHEDULE_DAYS=                       # weekdayなら "sat,sun" | day_of_monthなら "5,15,25"
-SCHEDULE_START_TIME=22:00            # 開始時刻（HH:MM）
-SCHEDULE_DURATION_MINUTES=150        # 監視継続時間（分）例: 150 = 2時間30分
-POLL_INTERVAL_MINUTES=5              # メトリクス収集間隔（分）- 通常時
-DISCOVERY_INTERVAL_MINUTES=10        # インスタンス発見間隔（分）- 低頻度
+POLL_INTERVAL_MINUTES=5                    # 通常時のメトリクス収集間隔（分）
+POLL_INTERVAL_OPEN_MINUTES=1               # 待機列・人がいるときの短い収集間隔（分）
+DISCOVERY_INTERVAL_MINUTES=5               # 稼働中のインスタンス再発見間隔（分）
+IDLE_DISCOVERY_INTERVAL_MINUTES=1          # 何も動いていないときの新規インスタンス検出間隔（分）
+INSTANCE_DETAIL_REQUEST_INTERVAL_SECONDS=2 # インスタンス詳細取得の間隔（秒）
 ```
 
 ### API設定
@@ -52,28 +53,26 @@ LOG_LEVEL=INFO                       # ログレベル（DEBUG | INFO | WARNING 
 
 ## 動作原理
 
-### 二段階ポーリング戦略
+### 適応型ポーリング戦略
 
-VRChat APIの負荷を減らすため、データ収集を2つのフェーズに分けています：
+VRChat API の負荷を抑えつつ、インスタンスの出現をなるべく早く検知するため、状態に応じて間隔を切り替えています。
 
-#### 1. インスタンス発見（低頻度）
-- **頻度**: デフォルト10分ごと（`DISCOVERY_INTERVAL_MINUTES`）
-- **API**: `GET /groups/{groupId}/instances` - グループのインスタンス一覧を取得
-- **処理**: 新しいインスタンスをDBに登録、既存インスタンスを更新
-- **データ**: `location`, `name`, `world_name`, `capacity`, `world_thumbnail_url`, `world_image_url`, `instance_type`, `region`
+#### 1. インスタンス発見（状態に応じて）
+- **何も動いていないとき**: `IDLE_DISCOVERY_INTERVAL_MINUTES`（デフォルト1分）ごとにグループ一覧を確認し、新規インスタンスを即検知
+- **稼働中**: `DISCOVERY_INTERVAL_MINUTES`（デフォルト5分）ごとに再確認し、新規/消滅インスタンスを反映
+- **API**: `GET /groups/{groupId}/instances`
+- **処理**: 新規インスタンスをDBに登録、既存を更新、消えたものを非アクティブ化
 
-#### 2. メトリクス収集（固定頻度）
-- **頻度**: デフォルト2分ごと（`POLL_INTERVAL_MINUTES`）
-- **API**: `GET /instances/{worldId}:{instanceId}` - 各インスタンスの詳細を取得
-- **処理**: DBに保存されたアクティブなインスタンスのみ対象
-- **データ**: `queueSize`, `queueEnabled`, `n_users`（現在のキュー情報）
-
-VRChat SDK から取得した結果は Python の dict に正規化されるため、JSON とほぼ同じ形で扱えます。`to_dict()` の返却値をそのまま保存せず、必要なキーだけ `snake_case` に整えて DB に渡しています。
+#### 2. メトリクス収集（状態に応じて）
+- **待機列・人がいるとき**: `POLL_INTERVAL_OPEN_MINUTES`（デフォルト1分）ごと
+- **通常時**: `POLL_INTERVAL_MINUTES`（デフォルト5分）ごと
+- **API**: `GET /instances/{worldId}:{instanceId}`（インスタンスごとに `INSTANCE_DETAIL_REQUEST_INTERVAL_SECONDS` 秒の間隔を空ける）
+- **データ**: `queueSize`, `queueEnabled`, `nUsers`, `pcUsers`
 
 #### メリット
-- グループAPI呼び出しを削減（10分に1回）
-- スケジュール設定時はアクティブ期間外のAPI呼び出しがゼロ
-- ワールドサムネイルやリージョン情報も取得してUI表示を強化
+- 待機中（インスタンス未出現）はグループ一覧1回/分だけなのでAPI負荷が小さい
+- インスタンス出現後は1分間隔で待機列を追跡
+- 消えたインスタンスは自動で非アクティブ化
 
 ### 認証フロー
 

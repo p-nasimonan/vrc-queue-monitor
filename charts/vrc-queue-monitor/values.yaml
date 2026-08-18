@@ -44,16 +44,11 @@ backend:
     API_PORT: "8000"
     ENV: "production"
     ## CORS_ORIGINS: "https://vrc-monitor.example.com"
-    # コレクター設定
-    POLL_INTERVAL_MINUTES: "5"
-    DISCOVERY_INTERVAL_MINUTES: "5"
-    # インスタンスが開いていると判断したときの短いポーリング間隔（分）
-    POLL_INTERVAL_OPEN_MINUTES: "1"
-    # スケジュール設定（両方で共有）
-    SCHEDULE_TYPE: "always"   # always | weekday | day_of_month
-    SCHEDULE_DAYS: ""         # 例: "sat,sun" または "5,15,25"
-    SCHEDULE_START_TIME: "22:00"
-    SCHEDULE_DURATION_MINUTES: "150"
+    # コレクター設定（常時監視）
+    POLL_INTERVAL_MINUTES: "5"          # 通常時のメトリクス収集間隔（分）
+    POLL_INTERVAL_OPEN_MINUTES: "1"     # 待機列・人がいる時の短い間隔（分）
+    DISCOVERY_INTERVAL_MINUTES: "5"     # 稼働中のインスタンス再発見間隔（分）
+    IDLE_DISCOVERY_INTERVAL_MINUTES: "1" # 何も無い時の新規インスタンス検出間隔（分）
 
 ## ── バックエンド API ──────────────────────────────────
 backendApi:

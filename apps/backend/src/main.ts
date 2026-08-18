@@ -1,7 +1,6 @@
 import { runMigrations } from "./migrate";
-import { ScheduleConfig } from "./scheduler";
 import { VRChatAPI } from "./vrc-api";
-import { discoverInstances, collectMetrics, anyInstanceOpen } from "./collector";
+import { discoverInstances, collectMetrics, getCollectorState } from "./collector";
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -15,13 +14,15 @@ async function main(): Promise<void> {
   const pollIntervalMs = parseInt(process.env.POLL_INTERVAL_MINUTES ?? "5") * 60_000;
   const pollOpenMs = parseInt(process.env.POLL_INTERVAL_OPEN_MINUTES ?? "1") * 60_000;
   const discoveryMs = parseInt(process.env.DISCOVERY_INTERVAL_MINUTES ?? "5") * 60_000;
-  const schedule = new ScheduleConfig();
+  const idleDiscoveryMs = parseInt(process.env.IDLE_DISCOVERY_INTERVAL_MINUTES ?? "1") * 60_000;
 
   console.log("=".repeat(50));
   console.log("[main] VRC Queue Monitor - Starting");
   console.log(`[main] Group ID: ${groupId}`);
-  console.log(`[main] Poll: ${pollIntervalMs / 60_000}min  Discovery: ${discoveryMs / 60_000}min`);
-  console.log(`[main] Schedule: ${schedule.statusMessage()}`);
+  console.log(
+    `[main] Poll: ${pollIntervalMs / 60_000}min (open ${pollOpenMs / 60_000}min)  ` +
+    `Discovery: ${discoveryMs / 60_000}min (idle ${idleDiscoveryMs / 60_000}min)`
+  );
   console.log("=".repeat(50));
 
   // Run migrations
@@ -43,17 +44,21 @@ async function main(): Promise<void> {
 
   const run = async () => {
     const now = Date.now();
-    if (!schedule.isActiveNow()) return;
+    const state = await getCollectorState();
 
-    if (now - lastDiscovery >= discoveryMs) {
+    // 何も動いていない時は短い間隔でインスタンス出現を待ち、稼働中は通常間隔で再発見する
+    const discoveryInterval = state.hasActive ? discoveryMs : idleDiscoveryMs;
+    if (now - lastDiscovery >= discoveryInterval) {
       await discoverInstances(api, groupId);
       lastDiscovery = Date.now();
     }
 
-    const currentPoll = (await anyInstanceOpen()) ? pollOpenMs : pollIntervalMs;
-    if (now - lastMetrics >= currentPoll) {
-      await collectMetrics(api);
-      lastMetrics = Date.now();
+    if (state.hasActive) {
+      const currentPoll = state.anyOpen ? pollOpenMs : pollIntervalMs;
+      if (now - lastMetrics >= currentPoll) {
+        await collectMetrics(api);
+        lastMetrics = Date.now();
+      }
     }
   };
 

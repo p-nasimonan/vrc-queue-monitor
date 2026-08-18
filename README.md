@@ -28,66 +28,6 @@ pnpm api:dev
 pnpm dev
 ```
 
-## 📁 プロジェクト構成
-
-```
-vrc-queue-monitor/
-├── apps/
-│   ├── backend/          # Python バックエンド
-│   │   ├── src/
-│   │   │   ├── main.py   # データ収集スクリプト
-│   │   │   ├── api.py    # FastAPI サーバー
-│   │   │   ├── db.py     # DB接続
-│   │   │   └── vrc_api.py # VRChat API
-│   │   └── requirements.txt
-│   ├── frontend/         # Next.js フロントエンド
-│   │   ├── src/
-│   │   │   ├── app/      # Next.js App Router
-│   │   │   ├── components/ # Reactコンポーネント
-│   │   │   ├── lib/
-│   │   │   │   ├── api/  # APIクライアント層
-│   │   │   │   │   ├── index.ts    # エクスポート
-│   │   │   │   │   ├── types.ts    # 型定義
-│   │   │   │   │   ├── client.ts   # 本番用クライアント
-│   │   │   │   │   └── mock.ts     # モック用クライアント
-│   │   │   │   └── config.ts
-│   │   │   └── styles/   # デザインシステム
-│   │   └── panda.config.ts
-│   └── db/
-│       └── init.sql
-└── docker-compose.yml
-```
-
-## 🎨 開発モード
-
-### モックAPIモード
-
-環境変数 `NEXT_PUBLIC_USE_MOCK_API=true` を設定すると、フロントエンドはモックデータを使用します。
-
-**メリット:**
-- バックエンド不要
-- データベース不要
-- UI/UXの開発に集中できる
-- レスポンスが高速
-
-### 本番APIモード
-
-環境変数 `NEXT_PUBLIC_USE_MOCK_API=false` (デフォルト) で、FastAPIバックエンドに接続します。
-
-## 🔧 技術スタック
-
-### フロントエンド
-- **Next.js 15** - Reactフレームワーク
-- **Panda CSS** - CSS-in-JSスタイリング
-- **Recharts** - グラフライブラリ
-- **TypeScript** - 型安全性
-
-### バックエンド
-- **FastAPI** - REST APIサーバー
-- **Python 3.11+** - データ収集スクリプト
-- **PostgreSQL** - データベース
-- **VRChatAPI** - VRChatデータ取得
-
 ## 📝 環境変数
 
 ### フロントエンド (.env.local)
@@ -111,23 +51,25 @@ DB_USER=postgres
 DB_PASSWORD=postgres
 
 # VRChat API
-VRCHAT_USERNAME=your_username
-VRCHAT_PASSWORD=your_password
-VRCHAT_TOTP_SECRET=your_totp_secret
-VRCHAT_GROUP_ID=grp_xxxxx
+VRC_USERNAME=your_username
+VRC_PASSWORD=your_password
+TOTP_SECRET=your_totp_secret
+VRC_GROUP_ID=grp_xxxxx
 
 # API Server
 API_PORT=8000
 CORS_ORIGINS=http://localhost:3000
 ENV=development
- 
-# Collector / Polling
-# データ収集ポーリング間隔（分）
+
+# Collector / Polling（常時監視。スケジュール設定は不要）
+# 通常時のメトリクス収集間隔（分）
 POLL_INTERVAL_MINUTES=5
-# インスタンスが開いていると判断したときの短いポーリング間隔（分）
+# 待機列・人がいるときの短い収集間隔（分）
 POLL_INTERVAL_OPEN_MINUTES=1
-# インスタンス一覧取得間隔（分）
+# 稼働中のインスタンス再発見間隔（分）
 DISCOVERY_INTERVAL_MINUTES=5
+# 何も動いていないときの新規インスタンス検出間隔（分）
+IDLE_DISCOVERY_INTERVAL_MINUTES=1
 ```
 
 ## 🧪 開発ワークフロー

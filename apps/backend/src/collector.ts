@@ -151,14 +151,19 @@ export async function collectMetrics(api: VRChatAPI): Promise<void> {
   }
 }
 
-export async function anyInstanceOpen(): Promise<boolean> {
+export interface CollectorState {
+  hasActive: boolean;
+  anyOpen: boolean;
+}
+
+export async function getCollectorState(): Promise<CollectorState> {
   try {
     const active = await db
       .select({ id: instances.id })
       .from(instances)
       .where(eq(instances.isActive, true));
 
-    if (active.length === 0) return false;
+    if (active.length === 0) return { hasActive: false, anyOpen: false };
 
     for (const inst of active) {
       const rows = await db
@@ -171,10 +176,12 @@ export async function anyInstanceOpen(): Promise<boolean> {
         .limit(1);
 
       const last = rows[0];
-      if (last && ((last.nUsers ?? 0) > 0 || last.queueEnabled)) return true;
+      if (last && ((last.nUsers ?? 0) > 0 || last.queueEnabled)) {
+        return { hasActive: true, anyOpen: true };
+      }
     }
-    return false;
+    return { hasActive: true, anyOpen: false };
   } catch {
-    return false;
+    return { hasActive: false, anyOpen: false };
   }
 }

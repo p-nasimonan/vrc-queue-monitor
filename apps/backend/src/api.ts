@@ -4,7 +4,6 @@ import { cors } from "hono/cors";
 import { eq, desc, sql as drizzleSql } from "drizzle-orm";
 import { db } from "./db/index";
 import { instances, metrics } from "./db/schema";
-import { ScheduleConfig } from "./scheduler";
 import { runMigrations } from "./migrate";
 
 const app = new Hono();
@@ -52,19 +51,16 @@ app.get("/", (c) =>
   c.json({ status: "ok", message: "VRC Queue Monitor API is running", version: "1.0.0" })
 );
 
-app.get("/api/config", (c) => {
-  const schedule = new ScheduleConfig();
-  const nextStart = schedule.getNextStart();
-  return c.json({
-    schedule_type: schedule.scheduleType,
-    schedule_days: schedule.scheduleDays,
-    start_time: schedule.startTimeStr,
-    duration_minutes: schedule.durationMinutes,
-    poll_interval_minutes: parseInt(process.env.POLL_INTERVAL_MINUTES ?? "2"),
-    is_active_now: schedule.isActiveNow(),
-    next_start: nextStart?.toISOString() ?? null,
-  });
-});
+app.get("/api/config", (c) =>
+  c.json({
+    mode: "always",
+    poll_interval_minutes: parseInt(process.env.POLL_INTERVAL_MINUTES ?? "5"),
+    poll_open_interval_minutes: parseInt(process.env.POLL_INTERVAL_OPEN_MINUTES ?? "1"),
+    discovery_interval_minutes: parseInt(process.env.DISCOVERY_INTERVAL_MINUTES ?? "5"),
+    idle_discovery_interval_minutes: parseInt(process.env.IDLE_DISCOVERY_INTERVAL_MINUTES ?? "1"),
+    detail_request_interval_seconds: parseFloat(process.env.INSTANCE_DETAIL_REQUEST_INTERVAL_SECONDS ?? "2"),
+  })
+);
 
 app.get("/api/instances", async (c) => {
   const activeOnly = c.req.query("active_only") !== "false";
