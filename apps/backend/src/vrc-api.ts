@@ -128,16 +128,30 @@ export class VRChatAPI {
   }
 
   async getGroupInstances(groupId: string): Promise<GroupInstance[]> {
-    if (!(await this.ensureAuthenticated()) || !this.client) return [];
+    if (!(await this.ensureAuthenticated()) || !this.client) {
+      throw new Error("VRChat authentication failed");
+    }
 
     try {
       const resp = await this.client.getGroupInstances({ path: { groupId } });
       const items = (resp.data ?? []) as VRCGroupInstance[];
       console.log(`[vrc-api] Found ${items.length} group instances`);
       return items.map((inst) => this.normalizeGroupInstance(inst as unknown as Record<string, unknown>));
-    } catch (err) {
+    } catch (err: unknown) {
+      const e = err as { response?: { status?: number } };
+      if (e.response?.status === 401) {
+        console.warn("[vrc-api] Auth expired, re-logging in...");
+        this.authenticated = false;
+        if (!(await this.login()) || !this.client) {
+          throw new Error("VRChat re-authentication failed");
+        }
+        const resp = await this.client.getGroupInstances({ path: { groupId } });
+        const items = (resp.data ?? []) as VRCGroupInstance[];
+        console.log(`[vrc-api] Found ${items.length} group instances after re-authentication`);
+        return items.map((inst) => this.normalizeGroupInstance(inst as unknown as Record<string, unknown>));
+      }
       console.error("[vrc-api] Failed to get group instances:", (err as Error).message);
-      return [];
+      throw err;
     }
   }
 
@@ -158,7 +172,9 @@ export class VRChatAPI {
   }
 
   async getInstanceDetail(worldId: string, instanceId: string): Promise<InstanceDetail | null> {
-    if (!this.client || !this.authenticated) return null;
+    if (!(await this.ensureAuthenticated()) || !this.client) {
+      throw new Error("VRChat authentication failed");
+    }
 
     try {
       const resp = await this.client.getInstance({ path: { worldId, instanceId } });
@@ -168,17 +184,20 @@ export class VRChatAPI {
       if (e.response?.status === 401) {
         console.warn("[vrc-api] Auth expired, re-logging in...");
         this.authenticated = false;
-        if (!(await this.login()) || !this.client) return null;
+        if (!(await this.login()) || !this.client) {
+          throw new Error("VRChat re-authentication failed");
+        }
         try {
           const resp = await this.client.getInstance({ path: { worldId, instanceId } });
           return this.normalizeInstanceDetail(resp.data as unknown as Record<string, unknown>);
         } catch (retryErr) {
           console.error("[vrc-api] Retry after re-auth failed:", (retryErr as Error).message);
-          return null;
+          throw retryErr;
         }
       }
+      if (e.response?.status === 404) return null;
       console.warn(`[vrc-api] Failed to get instance ${worldId}:${instanceId}:`, (e as Error).message ?? err);
-      return null;
+      throw err;
     }
   }
 

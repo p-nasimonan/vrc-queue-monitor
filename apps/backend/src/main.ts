@@ -44,20 +44,24 @@ async function main(): Promise<void> {
 
   const run = async () => {
     const now = Date.now();
-    const state = await getCollectorState();
+    let state = await getCollectorState();
 
     // 何も動いていない時は短い間隔でインスタンス出現を待ち、稼働中は通常間隔で再発見する
     const discoveryInterval = state.hasActive ? discoveryMs : idleDiscoveryMs;
     if (now - lastDiscovery >= discoveryInterval) {
-      await discoverInstances(api, groupId);
-      lastDiscovery = Date.now();
+      if (await discoverInstances(api, groupId)) {
+        lastDiscovery = Date.now();
+        // Discovery may have activated a new instance. Use the fresh state immediately.
+        state = await getCollectorState();
+      }
     }
 
     if (state.hasActive) {
       const currentPoll = state.anyOpen ? pollOpenMs : pollIntervalMs;
       if (now - lastMetrics >= currentPoll) {
-        await collectMetrics(api);
-        lastMetrics = Date.now();
+        if (await collectMetrics(api)) {
+          lastMetrics = Date.now();
+        }
       }
     }
   };

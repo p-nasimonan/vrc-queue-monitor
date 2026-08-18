@@ -205,14 +205,14 @@ docker build --no-cache -t vrc-backend:latest .
 **チェック項目**:
 1. ログイン成功しているか？ → `Logged in as: xxx`
 2. インスタンスが見つかっているか？ → `Found X active instances`
-3. スケジュール範囲内か？ → `SCHEDULE_TYPE`と現在時刻を確認
+3. VRChat API エラー後に再試行されているか？
 
 ```bash
 # ログ確認
 docker logs vrc-monitor-collector
 
-# デバッグ: スケジュールを無効化
-docker run -e SCHEDULE_TYPE=always vrc-backend:latest
+# デバッグ: 収集間隔を短縮
+docker run -e POLL_INTERVAL_MINUTES=1 vrc-backend:latest
 ```
 
 ### PostgreSQL接続エラー
@@ -231,7 +231,7 @@ psql -h localhost -p 5432 -U postgres -d vrc_monitor
 ヘルスチェック
 
 ### `GET /api/event-groups?days=30`
-イベントグループ一覧取得（スケジュールに基づいてグルーピング）
+イベントグループ一覧取得（記録日時に基づいてグルーピング）
 
 ### `GET /api/instances`
 全インスタンス一覧取得

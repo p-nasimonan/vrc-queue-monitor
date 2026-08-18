@@ -15,7 +15,7 @@ function logInstanceDetail(location: string, detail: InstanceDetail): void {
   );
 }
 
-export async function discoverInstances(api: VRChatAPI, groupId: string): Promise<void> {
+export async function discoverInstances(api: VRChatAPI, groupId: string): Promise<boolean> {
   try {
     console.log("[collector] Discovering group instances...");
 
@@ -24,7 +24,7 @@ export async function discoverInstances(api: VRChatAPI, groupId: string): Promis
     if (groupInstances.length === 0) {
       console.log("[collector] No group instances found");
       await db.update(instances).set({ isActive: false }).where(eq(instances.isActive, true));
-      return;
+      return true;
     }
 
     const activeLocations: string[] = [];
@@ -32,7 +32,9 @@ export async function discoverInstances(api: VRChatAPI, groupId: string): Promis
     for (const inst of groupInstances) {
       if (!inst.location) continue;
       activeLocations.push(inst.location);
-      await upsertInstance(inst);
+      if ((await upsertInstance(inst)) === null) {
+        throw new Error(`Failed to save discovered instance ${inst.location}`);
+      }
     }
 
     // Deactivate instances not in the current list
@@ -50,8 +52,10 @@ export async function discoverInstances(api: VRChatAPI, groupId: string): Promis
     }
 
     console.log(`[collector] Discovered ${groupInstances.length} instance(s)`);
+    return true;
   } catch (err) {
     console.error("[collector] Error during instance discovery:", err);
+    return false;
   }
 }
 
@@ -96,7 +100,7 @@ async function upsertInstance(
   }
 }
 
-export async function collectMetrics(api: VRChatAPI): Promise<void> {
+export async function collectMetrics(api: VRChatAPI): Promise<boolean> {
   try {
     const activeInstances = await db
       .select()
@@ -106,11 +110,12 @@ export async function collectMetrics(api: VRChatAPI): Promise<void> {
 
     if (activeInstances.length === 0) {
       console.log("[collector] No active instances, skipping");
-      return;
+      return true;
     }
 
     console.log(`[collector] Collecting metrics for ${activeInstances.length} instance(s)...`);
     let saved = 0;
+    let failed = 0;
 
     for (let i = 0; i < activeInstances.length; i++) {
       const inst = activeInstances[i]!;
@@ -119,12 +124,17 @@ export async function collectMetrics(api: VRChatAPI): Promise<void> {
       try {
         const [worldId, instanceId] = inst.location.split(":", 2) as [string, string];
         const detail = await api.getInstanceDetail(worldId, instanceId);
-        if (!detail) continue;
+        if (!detail) {
+          console.warn(`[collector] Instance ${inst.location} no longer exists`);
+          continue;
+        }
 
         logInstanceDetail(inst.location, detail);
 
         // Update instance metadata with latest values
-        await upsertInstance({ ...detail, location: inst.location });
+        if ((await upsertInstance({ ...detail, location: inst.location })) === null) {
+          throw new Error(`Failed to update instance ${inst.location}`);
+        }
 
         // Insert raw metric
         await db.insert(metrics).values({
@@ -137,6 +147,7 @@ export async function collectMetrics(api: VRChatAPI): Promise<void> {
 
         saved++;
       } catch (err) {
+        failed++;
         console.error(`[collector] Error collecting metrics for ${inst.location}:`, err);
       }
 
@@ -146,8 +157,10 @@ export async function collectMetrics(api: VRChatAPI): Promise<void> {
     }
 
     console.log(`[collector] Done: ${saved}/${activeInstances.length} saved`);
+    return failed === 0;
   } catch (err) {
     console.error("[collector] Error during metrics collection:", err);
+    return false;
   }
 }
 
@@ -181,7 +194,8 @@ export async function getCollectorState(): Promise<CollectorState> {
       }
     }
     return { hasActive: true, anyOpen: false };
-  } catch {
-    return { hasActive: false, anyOpen: false };
+  } catch (err) {
+    console.error("[collector] Failed to read collector state:", err);
+    throw err;
   }
 }

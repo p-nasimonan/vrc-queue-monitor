@@ -92,7 +92,7 @@ CI/CD で `main` ブランチへのプッシュ時に自動ビルド・プッシ
                     │
                     └─ postgres :5432
                          ↑
-              backend-collector (スケジューラー) ─ VRChat API
+              backend-collector (常時監視) ─ VRChat API
 ```
 
 ## アップグレード

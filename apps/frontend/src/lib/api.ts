@@ -44,14 +44,12 @@ export interface EventGroup {
 }
 
 export interface MonitorConfig {
-  schedule_type: "always" | "weekday" | "day_of_month";
-  schedule_days: number[];
-  start_time: string;
-  duration_minutes: number;
+  mode: "always";
   poll_interval_minutes: number;
-  is_active_now: boolean;
-  /** ISOString、常時監視の場合はnull */
-  next_start: string | null;
+  poll_open_interval_minutes: number;
+  discovery_interval_minutes: number;
+  idle_discovery_interval_minutes: number;
+  detail_request_interval_seconds: number;
 }
 
 
@@ -281,18 +279,13 @@ export async function checkApiHealth(): Promise<boolean> {
 export async function fetchConfig(): Promise<MonitorConfig> {
   // モックモード
   if (config.useMockApi) {
-    // 次のイベントを翌日の22時に設定（モック）
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    tomorrow.setHours(22, 0, 0, 0);
     return {
-      schedule_type: "day_of_month",
-      schedule_days: [5, 15, 25], // 5のつく日
-      start_time: "22:00",
-      duration_minutes: 150,
-      poll_interval_minutes: 2,
-      is_active_now: false,
-      next_start: tomorrow.toISOString(),
+      mode: "always",
+      poll_interval_minutes: 5,
+      poll_open_interval_minutes: 1,
+      discovery_interval_minutes: 5,
+      idle_discovery_interval_minutes: 1,
+      detail_request_interval_seconds: 2,
     };
   }
 
