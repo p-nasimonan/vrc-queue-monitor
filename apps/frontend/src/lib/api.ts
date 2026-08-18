@@ -44,12 +44,10 @@ export interface EventGroup {
 }
 
 export interface MonitorConfig {
-  mode: "always";
   poll_interval_minutes: number;
   poll_open_interval_minutes: number;
   discovery_interval_minutes: number;
   idle_discovery_interval_minutes: number;
-  detail_request_interval_seconds: number;
 }
 
 
@@ -280,12 +278,10 @@ export async function fetchConfig(): Promise<MonitorConfig> {
   // モックモード
   if (config.useMockApi) {
     return {
-      mode: "always",
       poll_interval_minutes: 5,
       poll_open_interval_minutes: 1,
       discovery_interval_minutes: 5,
       idle_discovery_interval_minutes: 1,
-      detail_request_interval_seconds: 2,
     };
   }
 

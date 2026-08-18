@@ -1,4 +1,4 @@
-import { VRChat } from "vrchat";
+import { VRChat, VRChatError } from "vrchat";
 import type { Instance, GroupInstance as VRCGroupInstance } from "vrchat";
 
 export interface InstanceDetail {
@@ -60,6 +60,32 @@ export class VRChatAPI {
   private authenticated = false;
   private rateLimitUntil: number | null = null;
   private lastLoginAttempt: number | null = null;
+  private lastRequestAt: number | null = null;
+
+  private statusCode(err: unknown): number | undefined {
+    return err instanceof VRChatError ? err.statusCode : undefined;
+  }
+
+  private async waitBeforeRequest(): Promise<void> {
+    const rateLimitWait = (this.rateLimitUntil ?? 0) - Date.now();
+    const requestIntervalWait = (this.lastRequestAt ?? 0) + 60_000 - Date.now();
+    const wait = Math.max(rateLimitWait, requestIntervalWait);
+    if (wait <= 0) return;
+    console.log(`[vrc-api] Waiting ${Math.ceil(wait / 1_000)}s before the next API request...`);
+    await new Promise((resolve) => setTimeout(resolve, wait));
+  }
+
+  private markRequestStarted(): void {
+    this.lastRequestAt = Date.now();
+  }
+
+  private rememberRateLimit(err: unknown): void {
+    if (!(err instanceof VRChatError) || err.statusCode !== 429) return;
+    const retryAfter = parseInt(err.response.headers.get("retry-after") ?? "60", 10);
+    const waitSeconds = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 60;
+    this.rateLimitUntil = Date.now() + waitSeconds * 1_000;
+    console.error(`[vrc-api] Rate limited. Retry after ${waitSeconds}s`);
+  }
 
   private createClient(): VRChat {
     return new VRChat({
@@ -72,19 +98,15 @@ export class VRChatAPI {
   }
 
   async login(): Promise<boolean> {
+    await this.waitBeforeRequest();
     const now = Date.now();
-
-    if (this.rateLimitUntil && now < this.rateLimitUntil) {
-      const wait = this.rateLimitUntil - now;
-      console.log(`[vrc-api] Rate limited, waiting ${Math.ceil(wait / 1000)}s...`);
-      await new Promise((r) => setTimeout(r, wait));
-    }
 
     if (this.lastLoginAttempt && now - this.lastLoginAttempt < 5_000) {
       await new Promise((r) => setTimeout(r, 5_000 - (now - this.lastLoginAttempt!)));
     }
 
     this.lastLoginAttempt = Date.now();
+    this.markRequestStarted();
 
     const username = process.env.VRC_USERNAME;
     const password = process.env.VRC_PASSWORD;
@@ -101,7 +123,12 @@ export class VRChatAPI {
 
     try {
       this.client = this.createClient();
-      const resp = await this.client.login({ username, password, totpSecret });
+      const resp = await this.client.login({
+        username,
+        password,
+        totpSecret,
+        throwOnError: true,
+      });
       const data = resp.data as Record<string, unknown> | null;
       const displayName = str(data?.["displayName"]) ?? username;
       console.log(`[vrc-api] Logged in as: ${displayName}`);
@@ -109,8 +136,9 @@ export class VRChatAPI {
       this.rateLimitUntil = null;
       return true;
     } catch (err: unknown) {
-      const e = err as { response?: { status?: number; headers?: Record<string, string> } };
-      const retryAfter = parseInt(e.response?.headers?.["retry-after"] ?? "", 10);
+      this.rememberRateLimit(err);
+      const response = err instanceof VRChatError ? err.response : undefined;
+      const retryAfter = parseInt(response?.headers.get("retry-after") ?? "", 10);
       if (!isNaN(retryAfter) && retryAfter > 0) {
         this.rateLimitUntil = Date.now() + retryAfter * 1_000;
         console.error(`[vrc-api] Rate limited. Retry after ${retryAfter}s`);
@@ -133,19 +161,29 @@ export class VRChatAPI {
     }
 
     try {
-      const resp = await this.client.getGroupInstances({ path: { groupId } });
+      await this.waitBeforeRequest();
+      this.markRequestStarted();
+      const resp = await this.client.getGroupInstances({
+        path: { groupId },
+        throwOnError: true,
+      });
       const items = (resp.data ?? []) as VRCGroupInstance[];
       console.log(`[vrc-api] Found ${items.length} group instances`);
       return items.map((inst) => this.normalizeGroupInstance(inst as unknown as Record<string, unknown>));
     } catch (err: unknown) {
-      const e = err as { response?: { status?: number } };
-      if (e.response?.status === 401) {
+      this.rememberRateLimit(err);
+      if (this.statusCode(err) === 401) {
         console.warn("[vrc-api] Auth expired, re-logging in...");
         this.authenticated = false;
         if (!(await this.login()) || !this.client) {
           throw new Error("VRChat re-authentication failed");
         }
-        const resp = await this.client.getGroupInstances({ path: { groupId } });
+        await this.waitBeforeRequest();
+        this.markRequestStarted();
+        const resp = await this.client.getGroupInstances({
+          path: { groupId },
+          throwOnError: true,
+        });
         const items = (resp.data ?? []) as VRCGroupInstance[];
         console.log(`[vrc-api] Found ${items.length} group instances after re-authentication`);
         return items.map((inst) => this.normalizeGroupInstance(inst as unknown as Record<string, unknown>));
@@ -177,26 +215,36 @@ export class VRChatAPI {
     }
 
     try {
-      const resp = await this.client.getInstance({ path: { worldId, instanceId } });
+      await this.waitBeforeRequest();
+      this.markRequestStarted();
+      const resp = await this.client.getInstance({
+        path: { worldId, instanceId },
+        throwOnError: true,
+      });
       return this.normalizeInstanceDetail(resp.data as unknown as Record<string, unknown>);
     } catch (err: unknown) {
-      const e = err as { response?: { status?: number } };
-      if (e.response?.status === 401) {
+      this.rememberRateLimit(err);
+      if (this.statusCode(err) === 401) {
         console.warn("[vrc-api] Auth expired, re-logging in...");
         this.authenticated = false;
         if (!(await this.login()) || !this.client) {
           throw new Error("VRChat re-authentication failed");
         }
         try {
-          const resp = await this.client.getInstance({ path: { worldId, instanceId } });
+          await this.waitBeforeRequest();
+          this.markRequestStarted();
+          const resp = await this.client.getInstance({
+            path: { worldId, instanceId },
+            throwOnError: true,
+          });
           return this.normalizeInstanceDetail(resp.data as unknown as Record<string, unknown>);
         } catch (retryErr) {
           console.error("[vrc-api] Retry after re-auth failed:", (retryErr as Error).message);
           throw retryErr;
         }
       }
-      if (e.response?.status === 404) return null;
-      console.warn(`[vrc-api] Failed to get instance ${worldId}:${instanceId}:`, (e as Error).message ?? err);
+      if (this.statusCode(err) === 404) return null;
+      console.warn(`[vrc-api] Failed to get instance ${worldId}:${instanceId}:`, (err as Error).message ?? err);
       throw err;
     }
   }

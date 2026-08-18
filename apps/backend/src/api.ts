@@ -53,12 +53,10 @@ app.get("/", (c) =>
 
 app.get("/api/config", (c) =>
   c.json({
-    mode: "always",
     poll_interval_minutes: parseInt(process.env.POLL_INTERVAL_MINUTES ?? "5"),
     poll_open_interval_minutes: parseInt(process.env.POLL_INTERVAL_OPEN_MINUTES ?? "1"),
     discovery_interval_minutes: parseInt(process.env.DISCOVERY_INTERVAL_MINUTES ?? "5"),
     idle_discovery_interval_minutes: parseInt(process.env.IDLE_DISCOVERY_INTERVAL_MINUTES ?? "1"),
-    detail_request_interval_seconds: parseFloat(process.env.INSTANCE_DETAIL_REQUEST_INTERVAL_SECONDS ?? "2"),
   })
 );
 

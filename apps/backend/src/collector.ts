@@ -3,9 +3,6 @@ import { db } from "./db/index";
 import { instances, metrics } from "./db/schema";
 import { VRChatAPI, type GroupInstance, type InstanceDetail } from "./vrc-api";
 
-const DETAIL_INTERVAL_MS =
-  parseFloat(process.env.INSTANCE_DETAIL_REQUEST_INTERVAL_SECONDS ?? "2.0") * 1_000;
-
 function logInstanceDetail(location: string, detail: InstanceDetail): void {
   console.log(
     `[collector] Instance ${location}: ` +
@@ -151,9 +148,6 @@ export async function collectMetrics(api: VRChatAPI): Promise<boolean> {
         console.error(`[collector] Error collecting metrics for ${inst.location}:`, err);
       }
 
-      if (i < activeInstances.length - 1 && DETAIL_INTERVAL_MS > 0) {
-        await new Promise((r) => setTimeout(r, DETAIL_INTERVAL_MS));
-      }
     }
 
     console.log(`[collector] Done: ${saved}/${activeInstances.length} saved`);

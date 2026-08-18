@@ -37,7 +37,6 @@ POLL_INTERVAL_MINUTES=5                    # 通常時のメトリクス収集�
 POLL_INTERVAL_OPEN_MINUTES=1               # 待機列・人がいるときの短い収集間隔（分）
 DISCOVERY_INTERVAL_MINUTES=5               # 稼働中のインスタンス再発見間隔（分）
 IDLE_DISCOVERY_INTERVAL_MINUTES=1          # 何も動いていないときの新規インスタンス検出間隔（分）
-INSTANCE_DETAIL_REQUEST_INTERVAL_SECONDS=2 # インスタンス詳細取得の間隔（秒）
 ```
 
 ### API設定
@@ -66,7 +65,7 @@ VRChat API の負荷を抑えつつ、インスタンスの出現をなるべく
 #### 2. メトリクス収集（状態に応じて）
 - **待機列・人がいるとき**: `POLL_INTERVAL_OPEN_MINUTES`（デフォルト1分）ごと
 - **通常時**: `POLL_INTERVAL_MINUTES`（デフォルト5分）ごと
-- **API**: `GET /instances/{worldId}:{instanceId}`（インスタンスごとに `INSTANCE_DETAIL_REQUEST_INTERVAL_SECONDS` 秒の間隔を空ける）
+- **API**: `GET /instances/{worldId}:{instanceId}`（インスタンスごとに60秒の間隔を空ける）
 - **データ**: `queueSize`, `queueEnabled`, `nUsers`, `pcUsers`
 
 #### メリット
@@ -91,22 +90,16 @@ VRChat API の負荷を抑えつつ、インスタンスの出現をなるべく
 
 ### レート制限対策
 
-VRChat APIはレート制限があり、短時間に多数のリクエストを送ると401エラーと`Retry-After`ヘッダーが返されます。
+VRChat APIは外部アプリからの利用を正式サポートしていません。コミュニティSDKが掲載するVRChat側の指針に従い、短時間に多数のリクエストを送らないようにします。HTTP 429と`Retry-After`を受けた場合は指定時間待機します。401はレート制限ではなく認証エラーとして再ログインします。
 
 #### 実装されている対策
 
-1. **リクエスト間隔**: デフォルト2秒（`request_interval=2.0`）
+1. **リクエスト間隔**: グループ一覧・インスタンス詳細を含むAPI呼び出しは最低60秒空ける
 2. **順次処理**: インスタンス詳細取得は1つずつ、間隔を空けて実行
 3. **認証キャッシュ**: 一度ログインしたらセッション維持（毎回チェックしない）
 4. **ログイン間隔**: 最低5秒間隔でログイン試行
 5. **Retry-After対応**: APIから返される待機時間を自動的に遵守
 6. **起動時リトライ**: 初回ログイン失敗時は最大3回まで自動リトライ
-
-```python
-# 二段階ポーリングにより、グループAPI呼び出しを大幅に削減
-# 旧方式: 2分ごとにグループAPI + 詳細API N回 → 多くのAPI呼び出し
-# 新方式: 10分ごとにグループAPI、2分ごとに詳細API N回のみ → API呼び出し削減
-```
 
 #### レート制限に引っかかった場合
 
@@ -182,10 +175,9 @@ docker build --target production -t vrc-backend:prod .
 - Base32形式（16進数ではない）
 - スペースを含まないこと
 
-**原因3: レート制限**
-- VRChat APIはレート制限がある
-- `request_interval`を増やす（2秒 → 3秒など）
-- ログに`Retry-After`が出ている場合は指定秒数待つ
+**原因3: セッション期限切れ**
+- 401を検出すると自動的に再ログインする
+- 再ログインに失敗する場合は認証情報とTOTPを確認する
 
 ### ModuleNotFoundError: No module named 'pydantic_core._pydantic_core'
 
