@@ -65,6 +65,7 @@ function buildPoints(
   rangeHours: number,
   offsetSteps: number,
   timeRangeMs: [number, number] | undefined,
+  capacity: number,
 ): { points: ChartPoint[]; domain: [number, number] } {
   if (metrics.length === 0) {
     const now = Date.now();
@@ -101,7 +102,7 @@ function buildPoints(
 
   const points: ChartPoint[] = filtered.map((m) => ({
     ts: parseUtcMs(m.timestamp),
-    users: m.current_users,
+    users: m.queue_size > 0 && m.current_users <= 0 ? capacity : m.current_users,
     queue: m.queue_size,
   }));
 
@@ -114,7 +115,7 @@ export function QueueChart({ metrics, capacity, height = 180, timezone, timeRang
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
 
-  const { points, domain } = buildPoints(metrics, rangeHours, offsetSteps, timeRangeMs);
+  const { points, domain } = buildPoints(metrics, rangeHours, offsetSteps, timeRangeMs, capacity);
 
   // ドメインを6等分した tick 位置
   const ticks = useMemo(() => {
