@@ -10,19 +10,51 @@ interface EventTableProps {
   siteName: string;
 }
 
+interface TableRow {
+  id: number;
+  eventId: string;
+  isFirstInEvent: boolean;
+  eDate: string;
+  eStart: string;
+  eEnd: string;
+  eTime: string;
+  worldName: string;
+  instName: string;
+  capacity: number;
+  maxCurrent: number;
+  maxQueue: number;
+  maxTotal: number;
+}
+
+const DAYS_OPTIONS = [
+  { value: 7, label: "7日" },
+  { value: 14, label: "14日" },
+  { value: 30, label: "30日" },
+  { value: 60, label: "60日" },
+  { value: 90, label: "90日" },
+  { value: 180, label: "180日" },
+  { value: 365, label: "1年" },
+];
+
+// 全期間CSV用: 入手可能な記録を全て対象にするための大きな日数
+const ALL_PERIODS_DAYS = 3650;
+
 export function EventTable({ initialEvents, siteName }: EventTableProps) {
   const [events, setEvents] = useState(initialEvents);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [displayDays, setDisplayDays] = useState(config.displayDays);
+  const [isExportingAll, setIsExportingAll] = useState(false);
 
   useEffect(() => {
     setLastUpdated(new Date());
   }, []);
 
-  const refreshEvents = useCallback(async () => {
+  const refreshEvents = useCallback(async (days?: number) => {
+    const d = days ?? displayDays;
     setIsLoading(true);
     try {
-      const data = await fetchEventGroups(config.displayDays);
+      const data = await fetchEventGroups(d);
       setEvents(data);
       setLastUpdated(new Date());
     } catch (error) {
@@ -30,13 +62,18 @@ export function EventTable({ initialEvents, siteName }: EventTableProps) {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [displayDays]);
 
   useEffect(() => {
     refreshEvents();
     const interval = setInterval(refreshEvents, config.refreshInterval);
     return () => clearInterval(interval);
   }, [refreshEvents]);
+
+  const handleDaysChange = (days: number) => {
+    setDisplayDays(days);
+    refreshEvents(days);
+  };
 
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
@@ -58,8 +95,8 @@ export function EventTable({ initialEvents, siteName }: EventTableProps) {
 
   // ========== 計算ロジックの共通化とパフォーマンス最適化 (useMemo) ==========
   // 画面描画用とCSV出力用の計算を1つにまとめ、不要な再計算を防ぐ
-  const tableRows = React.useMemo(() => {
-    return events.flatMap((event) => {
+  const computeTableRows = (sourceEvents: EventGroup[]): TableRow[] => {
+    return sourceEvents.flatMap((event) => {
       const eDate = formatDate(event.eventDate);
       const eStart = formatTime(event.startTime);
       const eEnd = formatTime(event.endTime);
@@ -78,7 +115,7 @@ export function EventTable({ initialEvents, siteName }: EventTableProps) {
         });
 
         const instName = inst.display_name ? `${inst.display_name} (${inst.name})` : inst.name;
-        
+
         return {
           id: inst.id,
           eventId: event.eventDate,
@@ -96,10 +133,12 @@ export function EventTable({ initialEvents, siteName }: EventTableProps) {
         };
       });
     });
-  }, [events]);
+  };
+
+  const tableRows = React.useMemo(() => computeTableRows(events), [events]);
 
   // ========== CSVエクスポート処理 ==========
-  const handleExportCSV = () => {
+  const buildCsvContent = (rows: TableRow[]) => {
     const headers = [
       "イベント日",
       "開始時間",
@@ -112,7 +151,7 @@ export function EventTable({ initialEvents, siteName }: EventTableProps) {
       "最大合計接続",
     ];
 
-    const csvRows = tableRows.map((row) => {
+    const csvRows = rows.map((row) => {
       return [
         `"${row.eDate}"`,
         `"${row.eStart}"`,
@@ -126,18 +165,37 @@ export function EventTable({ initialEvents, siteName }: EventTableProps) {
       ].join(",");
     });
 
-    const csvContent = [headers.join(","), ...csvRows].join("\n");
+    return [headers.join(","), ...csvRows].join("\n");
+  };
+
+  const downloadCsv = (csvContent: string, filename: string) => {
     const bom = new Uint8Array([0xEF, 0xBB, 0xBF]);
     const blob = new Blob([bom, csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
-    
+
     const a = document.createElement("a");
     a.href = url;
-    a.download = `vrc_queue_export_${new Date().toISOString().split("T")[0]}.csv`;
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+  };
+
+  const handleExportCSV = () => {
+    downloadCsv(buildCsvContent(tableRows), `vrc_queue_export_${new Date().toISOString().split("T")[0]}.csv`);
+  };
+
+  const handleExportAllCSV = async () => {
+    setIsExportingAll(true);
+    try {
+      const allEvents = await fetchEventGroups(ALL_PERIODS_DAYS);
+      downloadCsv(buildCsvContent(computeTableRows(allEvents)), `vrc_queue_export_all_${new Date().toISOString().split("T")[0]}.csv`);
+    } catch (error) {
+      console.error("Failed to export all-period CSV:", error);
+    } finally {
+      setIsExportingAll(false);
+    }
   };
 
   return (
@@ -145,25 +203,76 @@ export function EventTable({ initialEvents, siteName }: EventTableProps) {
       <Header lastUpdated={lastUpdated} siteName={siteName} />
 
       <main className={css({ maxW: "1200px", mx: "auto", px: 4, py: 6 })}>
-        <div className={css({ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 6 })}>
+        <div className={css({ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 6, gap: 4, flexWrap: "wrap" })}>
           <h2 className={css({ fontSize: "2xl", fontWeight: "bold", color: "text" })}>イベント一覧 (表形式)</h2>
-          <button
-            onClick={handleExportCSV}
-            className={css({
-              bg: "accent",
-              color: "white",
-              px: 4,
-              py: 2,
-              borderRadius: "md",
-              fontWeight: "600",
-              fontSize: "sm",
-              cursor: "pointer",
-              transition: "background 0.2s",
-              _hover: { bg: "accent.hover", opacity: 0.9 },
-            })}
-          >
-            CSVをダウンロード
-          </button>
+
+          <div className={css({ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" })}>
+            <span className={css({ fontSize: "sm", color: "text.muted", fontWeight: "600", whiteSpace: "nowrap" })}>
+              表示期間
+            </span>
+            <select
+              value={displayDays}
+              onChange={(e) => handleDaysChange(parseInt(e.target.value))}
+              className={css({
+                px: 3,
+                py: 1.5,
+                borderRadius: "md",
+                fontSize: "sm",
+                fontWeight: "600",
+                border: "1px solid",
+                borderColor: "accent",
+                bg: "accent",
+                color: "white",
+                cursor: "pointer",
+                outline: "none",
+              })}
+            >
+              {DAYS_OPTIONS.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+
+            <button
+              onClick={handleExportCSV}
+              className={css({
+                bg: "accent",
+                color: "white",
+                px: 4,
+                py: 2,
+                borderRadius: "md",
+                fontWeight: "600",
+                fontSize: "sm",
+                cursor: "pointer",
+                transition: "background 0.2s",
+                _hover: { bg: "accent.hover", opacity: 0.9 },
+              })}
+            >
+              CSVをダウンロード
+            </button>
+
+            <button
+              onClick={handleExportAllCSV}
+              disabled={isExportingAll}
+              className={css({
+                bg: "bg.subtle",
+                color: "accent",
+                px: 4,
+                py: 2,
+                borderRadius: "md",
+                border: "1px solid",
+                borderColor: "accent",
+                fontWeight: "600",
+                fontSize: "sm",
+                cursor: isExportingAll ? "wait" : "pointer",
+                transition: "background 0.2s",
+                _hover: { bg: "accent", color: "white" },
+              })}
+            >
+              {isExportingAll ? "読み込み中..." : "全期間をCSVダウンロード"}
+            </button>
+          </div>
         </div>
 
         {isLoading && (
